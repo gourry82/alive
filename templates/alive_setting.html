@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div>
+  {{ macros.m_button_group([['localSettingSaveBtn', '설정 저장']])}}
+  {{ macros.m_row_start('5') }}
+  {{ macros.m_row_end() }}
+  <nav>
+    {{ macros.m_tab_head_start() }}
+      {{ macros.m_tab_head('basic', '기본', true) }}
+      {{ macros.m_tab_head('wavve', '웨이브', false) }}
+      {{ macros.m_tab_head('tving', '티빙', false) }}
+      {{ macros.m_tab_head('ota', '지상파', false) }}
+      {{ macros.m_tab_head('etc', '기타', false) }}
+      {{ macros.m_tab_head('streamlink', 'Streamlink', false) }}
+      {{ macros.m_tab_head('api', 'API', false) }}
+      {{ macros.m_tab_head('skbtv', 'SKBTV', false) }}
+    {{ macros.m_tab_head_end() }}
+  </nav>
+  <form id='setting' name='setting'>
+  <div class="tab-content" id="nav-tabContent">
+    {{ macros.m_tab_content_start('basic', true) }}
+      {{ macros.setting_button_with_info([['source_reload', '새로고침']], left='소스 새로고침', desc=['인증(credential, token)과 프록시를 다시 적용하며 세션과 캐시가 초기화 됩니다. support site의 수정된 정보를 반영할 때 필요하며 재생 중인 방송이 끊길 수 있습니다.']) }}
+      {{ macros.setting_input_int('channel_list_max_age', '채널 목록 유효 시간', value=arg['channel_list_max_age'], min='0', desc=['마지막으로 채널 목록을 얻어 온 후 이 시간이 지나면 강제로 새로고침 합니다. 0이면 새로고침 하지 않음. 단위: 분']) }}
+      {{ macros.setting_select('web_player_target', '웹 플레이어 열 때', [['blank','새 창에서'], ['self','현재 페이지에서']], col='3', value=arg['web_player_target'])}}
+    {{ macros.m_tab_content_end() }}
+
+    {{ macros.m_tab_content_start('wavve', false) }}
+      {{ macros.setting_checkbox('use_wavve', '웨이브', value=arg['use_wavve'], desc=['support site 플러그인을 설치하고 계정 정보를 입력하세요','credential 유무, 스트리밍 타입, 플레이어에 따라 달라질 수 있음']) }}
+      <div id="use_wavve_div" class="collapse">
+        {{ macros.setting_checkbox('wavve_include_nonfree', '유료 채널 포함', value=arg['wavve_include_nonfree'], desc=['무료 계정은 미리보기 허용 횟수 제한이 있어 사실상 시청 불가']) }}
+        {{ macros.setting_select('wavve_quality', '화질', [['auto','Auto'], ['FHD','FHD'], ['HD','HD'], ['SD', 'SD']], col='3', value=arg['wavve_quality'])}}
+        {{ macros.setting_radio_with_value('wavve_streaming_type', '스트리밍 타입', [['redirect', 'Redirect'], ['direct', 'Direct'], ['proxy', 'Proxy']], value=arg['wavve_streaming_type'], desc=['다음 스트리밍 타입 중 가능한 것을 선택하세요.', ' - Redirect: 가장 좋은 성능. 하지만 일정시간 후 중지될 수 있습니다. 동일 네트워크의 Tvheadend에 연결할 때 사용합니다.', ' - Direct: FF와 Player가 동일 네트워크 일 때 사용합니다. Proxy 옵션보다 성능이 좋습니다.', ' - Proxy: 타 네트워크에서 재생할 때 사용합니다. FF가 방송 데이터를 받아서 Player에 보냅니다.']) }}
+        {% if arg['site_wavve_use_proxy'] %}
+        {{ macros.setting_checkbox('wavve_use_proxy_for_playlist', '재생 시 Proxy', value=arg['wavve_use_proxy_for_playlist'], desc=['Proxy 사용 및 URL은 support_site 설정을 따름', 'On: 재생할 때(Direct, Proxy)도 사용', 'Off: URL 얻을 때(Redirect)만 사용']) }}
+        {% endif %}
+      </div>
+    {{ macros.m_tab_content_end() }}
+
+    {{ macros.m_tab_content_start('tving', false) }}
+      {{ macros.setting_checkbox('use_tving', '티빙', value=arg['use_tving'], desc=['support site 플러그인을 설치하고 티빙 토큰을 입력하세요']) }}
+      <div id="use_tving_div" class="collapse">
+        {{ macros.setting_select('tving_quality', '티빙 화질', [['FHD','FHD'], ['HD','HD'], ['SD', 'SD']], col='3', value=arg['tving_quality'])}}
+        {{ macros.setting_checkbox('tving_include_drm', 'DRM 채널', value=arg['tving_include_drm'], desc=['On: 사용']) }}
+        {{ macros.setting_input_text('tving_proxy_licenseurl', 'Proxy URL', value=arg['tving_proxy_licenseurl'], desc=['/alive/tvinglicense 가 내장 URI','재생 실패시 값을 변경하여 다른 URL 사용']) }}
+      </div>
+    {{ macros.m_tab_content_end() }}
+
+    {{ macros.m_tab_content_start('ota', false) }}
+      {{ macros.setting_checkbox('use_kbs', 'KBS', value=arg['use_kbs'], desc=None) }}
+      <div id="use_kbs_div" class="collapse">
+        {{ macros.setting_checkbox('kbs_include_vod_ch', '정주행 채널 포함', value=arg['kbs_include_vod_ch'], desc=None) }}
+        {{ macros.setting_radio_with_value('kbs_streaming_type', '스트리밍 타입', [['redirect', 'Redirect'], ['direct', 'Direct'], ['proxy', 'Proxy']], value=arg['kbs_streaming_type'], desc=['다음 스트리밍 타입 중 가능한 것을 선택하세요.', ' - Redirect: API로부터 얻은 재생 주소를 redirect로 전달합니다. 가장 좋은 성능', ' - Direct: FF가 Playlist를 변조하여 전달합니다. Proxy 옵션보다 성능이 좋습니다.', ' - Proxy: FF가 방송 데이터를 받아서 Player에 보냅니다. 트래픽 소모']) }}
+        {{ macros.setting_checkbox('kbs_use_proxy', 'Proxy 사용', value=arg['kbs_use_proxy'], desc=['URL을 얻을 때만 사용']) }}
+        <div id="kbs_use_proxy_div" class="collapse">
+          {{ macros.setting_input_text('kbs_proxy_url', 'Proxy URL', value=arg['kbs_proxy_url'], desc=None) }}
+          {{ macros.setting_checkbox('kbs_use_proxy_for_playlist', '재생 시 Proxy', value=arg['kbs_use_proxy_for_playlist'], desc=['On: 재생할 때도 사용, Off: URL 얻을 때만 사용']) }}
+        </div>
+      </div>
+      {{ macros.m_hr() }}
+      {{ macros.setting_checkbox('use_mbc', 'MBC', value=arg['use_mbc'], desc=None) }}
+      <div id="use_mbc_div" class="collapse">
+        {{ macros.setting_radio_with_value('mbc_streaming_type', '스트리밍 타입', [['proxy', 'Proxy']], value=arg['mbc_streaming_type'], desc=['MBC는 방송 데이터를 받을 때 리퍼러를 필요로 하기 때문에 Proxy로만 동작합니다.', ' - Proxy: FF가 방송 데이터를 받아서 Player에 보냅니다. 트래픽 소모']) }}
+        {{ macros.setting_checkbox('mbc_use_proxy', 'Proxy 사용', value=arg['mbc_use_proxy']) }}
+        <div id="mbc_use_proxy_div" class="collapse">
+          {{ macros.setting_input_text('mbc_proxy_url', 'Proxy URL', value=arg['mbc_proxy_url'], desc=None) }}
+          {{ macros.setting_checkbox('mbc_use_proxy_for_playlist', '재생 시 Proxy', value=arg['mbc_use_proxy_for_playlist'], desc=['On: 재생할 때도 사용, Off: URL 얻을 때만 사용']) }}
+        </div>
+      </div>
+      {{ macros.m_hr() }}
+      {{ macros.setting_checkbox('use_sbs', 'SBS', value=arg['use_sbs'], desc=None) }}
+      <div id="use_sbs_div" class="collapse">
+        {{ macros.setting_checkbox('sbs_include_vod_ch', '정주행 채널 포함', value=arg['sbs_include_vod_ch'], desc=None) }}
+        {{ macros.setting_radio_with_value('sbs_streaming_type', '스트리밍 타입', [['direct', 'Direct'], ['proxy', 'Proxy']], value=arg['sbs_streaming_type'], desc=['다음 스트리밍 타입 중 가능한 것을 선택하세요.', ' - Direct: FF가 Playlist를 변조하여 전달합니다. Proxy 옵션보다 성능이 좋습니다.', ' - Proxy: FF가 방송 데이터를 받아서 Player에 보냅니다. 트래픽 소모']) }}
+        {{ macros.setting_checkbox('sbs_use_proxy', 'Proxy 사용', value=arg['sbs_use_proxy']) }}
+        <div id="sbs_use_proxy_div" class="collapse">
+          {{ macros.setting_input_text('sbs_proxy_url', 'Proxy URL', value=arg['sbs_proxy_url'], desc=None) }}
+          {{ macros.setting_checkbox('sbs_use_proxy_for_playlist', '재생 시 Proxy', value=arg['sbs_use_proxy_for_playlist'], desc=['On: 재생할 때도 사용, Off: URL 얻을 때만 사용']) }}
+        </div>
+      </div>
+    {{ macros.m_tab_content_end() }}
+
+    {{ macros.m_tab_content_start('etc', false) }}
+      {{ macros.setting_checkbox('use_spotv', 'SPOTV', value=arg['use_spotv'], desc=None) }}
+      {{ macros.m_hr() }}
+      {{ macros.setting_checkbox('use_bot', 'BOT', value=arg['use_bot'], desc=None) }}
+      {{ macros.m_hr() }}
+      {{ macros.setting_checkbox('use_fix_url', '고정주소', value=arg['use_fix_url'], desc=None) }}
+      <div id="use_fix_url_div" class="collapse">
+        {{ macros.setting_button_with_info([['globalEditBtn', '편집', [['file', arg['alive_prefs']]]]], left='채널 목록', desc=['alive.yaml > channel_source.fix_url', '참고 https://github.com/by275/alive/blob/main/alive.example.yaml']) }}
+      </div>
+    {{ macros.m_tab_content_end() }}
+
+    {{ macros.m_tab_content_start('streamlink', false) }}
+      {{ macros.setting_checkbox('use_streamlink', 'Streamlink', value=arg['use_streamlink'], desc=['pip install streamlink로 직접 설치 후 사용']) }}
+      <div id="use_streamlink_div" class="collapse">
+        {{ macros.info_text('streamlink_ver', 'Streamlink 버전', value=arg['streamlink_ver']) }}
+        {{ macros.setting_radio_with_value('streamlink_streaming_type', '스트리밍 타입', [['redirect', 'Redirect'], ['direct', 'Direct'], ['stream', 'Stream']], value=arg['streamlink_streaming_type'], desc=[' - Redirect: Playlist url을 302 redirect로 플레이어에 전달', ' - Direct: FF가 Playlist를 대신 열어서 플레이어에 전달', ' - Stream: FF가 방송 데이터를 받아서 플레이어에 보냅니다. mpv나 팟플레이어 추천']) }}
+        {{ macros.setting_checkbox('streamlink_use_proxy', 'Proxy 사용', value=arg['streamlink_use_proxy'], desc=None) }}
+        <div id="streamlink_use_proxy_div" class="collapse">
+          {{ macros.setting_input_text('streamlink_proxy_url', 'Proxy URL', value=arg['streamlink_proxy_url'], desc=None) }}
+        </div>
+        {{ macros.setting_button_with_info([['globalEditBtn', '편집', [['file', arg['alive_prefs']]]]], left='채널 목록', desc=['alive.yaml > channel_source.streamlink', '참고 https://github.com/by275/alive/blob/main/alive.example.yaml']) }}
+      </div>
+    {{ macros.m_tab_content_end() }}
+
+
+    {{ macros.m_tab_content_start('api', false) }}
+      {{ macros.info_text_go_buttons('api_m3u', 'M3U', [['globalCliboardBtn','클립보드에 복사', [['text', arg['api_m3u']]]]], value=arg['api_m3u'], desc=['채널 그룹에 대한 M3U', 'ⓌⓉ와 같이 채널명에 소스를 표시하려면 다음의 url parameter를 추가: srcChar=y']) }}
+      {{ macros.info_text_go_buttons('api_m3utvh', 'M3U for Tvh', [['globalCliboardBtn','클립보드에 복사', [['text', arg['api_m3utvh']]]]], value=arg['api_m3utvh'], desc=['Tvheadend 채널 등록시 사용하는 M3U', 'ⓌⓉ와 같이 채널명에 소스를 표시하려면 다음의 url parameter를 추가: srcChar=y']) }}
+      {{ macros.info_text_go_buttons('api_m3uall', 'M3U for All', [['globalCliboardBtn','클립보드에 복사', [['text', arg['api_m3uall']]]]], value=arg['api_m3uall'], desc=['전체 채널에 대한 M3U']) }}
+      {{ macros.m_hr() }}
+      {{ macros.setting_checkbox('use_plex_proxy', 'Plex Proxy 사용', value=arg['use_plex_proxy'], desc=['On: Plex Proxy 사용.', '/alive/proxy/plex/lineup.json 주소를 통한 apikey 노출 됨.']) }}
+      <div id="use_plex_proxy_div" class="collapse">
+        {{ macros.setting_input_textarea('plex_proxy_host', 'Plex Proxy Host', value=arg['plex_proxy_host'], desc=['요청 헤더의 값과 일치할 때만 연결합니다. 비워두면 제한 없음.', '구분자: Enter, 빈칸과 #으로 시작하는 줄은 무시']) }}
+        {{ macros.info_text_go_buttons('plex_proxy', 'Plex Proxy', [['globalCliboardBtn','클립보드에 복사', [['text', arg['plex_proxy']]]]], value=arg['plex_proxy']) }}
+      </div>
+    {{ macros.m_tab_content_end() }}
+
+    {{ macros.m_tab_content_start('skbtv', false) }}
+      {{ macros.setting_checkbox('use_skbtv', 'SKBTV', value=arg.get('use_skbtv', 'False'), desc=['SKB IPTV 셋탑 채널을 소스로 사용합니다.', '채널 목록은 cas 서버(/channels)에서 받아옵니다.']) }}
+      <div id="use_skbtv_div" class="collapse">
+        {{ macros.setting_input_text('skbtv_cas_url', 'cas 복호 서버 URL', value=arg.get('skbtv_cas_url', 'http://skbtv-cas:9801'), desc=['스크램블 채널을 중계·복호하는 cas 서버 주소 (예: http://skbtv-cas:9801)', 'alive 는 이 서버가 복호한 TS 를 그대로 전달합니다.']) }}
+        {{ macros.setting_select('skbtv_receive_mode', '수신 방식', [['proxy', '프록시(udpxy·msd_lite 등)'], ['multicast', '멀티캐스트 직접']], col='4', value=arg.get('skbtv_receive_mode', 'proxy'), desc=['프록시(udpxy·msd_lite 등) 경유: 멀티캐스트를 HTTP 로 바꿔 주는 중계기(udpxy, msd_lite 등)에서 받습니다. 스크램블 채널은 cas 가 받아 복호, 비스크램블 채널은 alive 가 받아 그대로 전달.', '멀티캐스트 직접: 모든 채널을 cas 가 멀티캐스트 그룹에 직접 가입해 받습니다(비스크램블은 복호 없이 그대로 전달). cas 컨테이너가 멀티캐스트를 받을 수 있는 망(host/macvlan)에 있어야 합니다.']) }}
+        {{ macros.setting_input_text('skbtv_proxy_url', '멀티캐스트 중계기 URL', value=arg.get('skbtv_proxy_url', 'http://192.168.100.1:7088'), desc=['udpxy·msd_lite 등 멀티캐스트→HTTP 중계기 주소 (예: http://192.168.45.1:4022)', '/udp/그룹:포트 형식 주소를 지원해야 합니다. 비스크램블 채널은 alive 가 여기서 받아 전달하고, 스크램블 채널은 이 값을 cas 서버로 넘깁니다.']) }}
+        {{ macros.setting_checkbox('skbtv_show_paid', '유료 채널 표시', value=arg.get('skbtv_show_paid', 'False'), desc=['별도 가입 유료 채널(SPOTV ON 등)을 채널 목록에 포함합니다.', '가입하지 않은 채널은 복호되지 않아 재생되지 않습니다. 끄면 채널그룹에서 제외됩니다.']) }}
+        {{ macros.setting_checkbox('skbtv_show_adult', '성인 채널 표시', value=arg.get('skbtv_show_adult', 'False'), desc=['성인 등급(19금) 채널을 채널 목록에 포함합니다. 끄면 채널그룹에서 제외됩니다.']) }}
+      </div>
+    {{ macros.m_tab_content_end() }}
+    </form>
+</div>
+
+<script type="text/javascript">
+var streamlink_installed = "{{ arg['is_streamlink_installed'] }}"  == 'Installed' ? true : false;
+
+
+$(document).ready(function(){
+  use_collapse("use_wavve")
+  use_collapse("use_tving")
+  use_collapse("use_kbs")
+  use_collapse("kbs_use_proxy")
+  use_collapse("use_mbc")
+  use_collapse("mbc_use_proxy")
+  use_collapse("use_sbs")
+  use_collapse("sbs_use_proxy")
+  use_collapse("use_streamlink")
+  use_collapse("streamlink_use_proxy")
+  use_collapse("use_fix_url")
+  use_collapse("use_plex_proxy");
+  use_collapse("use_skbtv");
+});
+
+$('#use_wavve').change(function() {use_collapse('use_wavve');});
+$('#use_tving').change(function() {use_collapse('use_tving');});
+$('#use_kbs').change(function() {use_collapse('use_kbs');});
+$('#kbs_use_proxy').change(function() {use_collapse('kbs_use_proxy');});
+$('#use_mbc').change(function() {use_collapse('use_mbc');});
+$('#mbc_use_proxy').change(function() {use_collapse('mbc_use_proxy');});
+$('#use_sbs').change(function() {use_collapse('use_sbs');});
+$('#sbs_use_proxy').change(function() {use_collapse('sbs_use_proxy');});
+$('#use_streamlink').change(function() {use_collapse('use_streamlink');});
+$('#streamlink_use_proxy').change(function() {use_collapse('streamlink_use_proxy');});
+$('#use_fix_url').change(function() {use_collapse('use_fix_url');});
+$('#use_plex_proxy').change(function() {use_collapse('use_plex_proxy');});
+$('#use_skbtv').change(function() {use_collapse('use_skbtv');});
+
+$("body").on('click', '#localSettingSaveBtn', function(e){
+  e.preventDefault();
+  var formData = getFormdata('#setting');
+  $.ajax({
+    url: `/${PACKAGE_NAME}/ajax/setting_save_and_reload`,
+    type: "POST",
+    cache: false,
+    data: formData,
+    dataType: "json",
+    success: function (ret) {
+      if (ret) {
+        $.notify('<strong>설정을 저장하였습니다.</strong>', {
+          type: 'success'
+        });
+        globalSettingSaveAfter();
+      } else {
+        $.notify('<strong>설정 저장에 실패하였습니다.</strong>', {
+          type: 'warning'
+        });
+      }
+    }
+  });
+});
+
+$("body").on('click', '#source_reload', function(e){
+  e.preventDefault();
+  $.ajax({
+    url: `/${PACKAGE_NAME}/ajax/source_reload`,
+    type: "POST",
+    cache: false,
+    dataType: "json",
+    success: function (ret) {
+      if (ret) {
+        $.notify('<strong>새로고침 하였습니다.</strong>', {
+          type: 'success'
+        });
+      } else {
+        $.notify('<strong>새로고침에 실패했습니다.</strong>', {
+          type: 'warning'
+        });
+      }
+    }
+  });
+});
+
+
+</script>
+{% endblock %}

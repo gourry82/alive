@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% if arg['web_player_target'] == 'self' %}
+{% block head %}
+{{ super() }}
+<link href="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.3.0/video-js.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.3.0/video.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/videojs-contrib-eme@5.5.0/dist/videojs-contrib-eme.min.js" integrity="sha256-BR3Ahb+PBLjfG27qayaTaZrPPrq9w8qC9wmFs6vvZQA=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@silvermine/videojs-airplay@1.3.0/dist/silvermine-videojs-airplay.min.js" integrity="sha256-cIRJkMSkhrahLY7MROH9ws3KTIRJd14ApTZPdvyhb+o=" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@silvermine/videojs-airplay@1.3.0/dist/silvermine-videojs-airplay.min.css">
+{% endblock %}
+{% endif %}
+
+{% block content %}
+
+<style type="text/css">
+  #result_table.table thead,
+  #result_table.table tbody tr {
+    display: table;
+    width:100%;
+    table-layout: fixed;
+  }
+</style>
+
+{% if arg['web_player_target'] == 'self' %}
+<style type="text/css">
+  #result_table.table tbody {
+    display: block;
+    max-height: 1000px;
+    overflow-y: auto;
+  }
+</style>
+
+<div class="container col-sm-8 d-flex justify-content-center align-items-center mt-0 mb-0 flex-column">
+<video-js id="vid1" class="vjs-16-9" controls="" autoplay="false" playsinline="" style="width: 100%; background-color: black;"></video-js>
+<p class="text-sm ml-1 mb-0">
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=" width="15" height="15" title="" id="play_src">
+<span id="play_info" class="align-text-top"></span>
+</p>
+</div>
+{% endif %}
+
+<div>
+  {{ macros.m_button_group([['list_channel_reload_btn', '새로고침']])}}
+  <p class="mt-2 mb-1 text-sm small text-muted">마지막 업데이트:<span id="list_info" class="ml-1">없음</span></p>
+  <div id="list_div" class="mb-3">
+    <table id="result_table" class="table table-sm table-striped table-hover">
+        <thead class="thead-dark"><tr>
+          <th style="width:5%; text-align:center;" class="text-truncate"></th>
+          <th style="width:10%; text-align:left;" class="text-truncate">소스</th>
+          <th style="width:20%; text-align:left;" class="text-truncate">채널</th>
+          <th style="width:50%; text-align:left;" class="text-truncate">방송 중 프로그램</th>
+          <th style="width:15%; text-align:center;" class="text-truncate">Action</th>
+        </tr></thead>
+        <tbody id="channel-list">
+        <template id="channel-template"><tr>
+          <td scope="col" style="width:5%; text-align:center;" id="channel-idx" class="text-truncate"></td>
+          <td scope="col" style="width:10%; text-align:left;" id="channel-source" class="text-truncate"></td>
+          <td scope="col" style="width:20%; text-align:left;" id="channel-name" class="text-truncate"></td>
+          <td scope="col" style="width:50%; text-align:left;" id="channel-program" class="text-truncate"></td>
+          <td scope="col" style="width:15%; text-align:center;" id="channel-action" class="text-truncate"></td>
+        </tr></template>
+      </tbody>
+    </table>
+  </div>
+
+</div> <!--전체-->
+<form name="playform">
+  <input type="hidden" id="play_title" name="play_title">
+  <input type="hidden" id="play_source_src"  name="play_source_src">
+  <input type="hidden" id="play_source_type"  name="play_source_type">
+</form>
+
+<script type="text/javascript">
+
+var channelTemplate = document.querySelector('#channel-template');
+var channelScroller = document.querySelector('#channel-list');
+
+{% if arg['web_player_target'] == 'self' %}
+let options = {
+  html5: {
+    nativeTextTracks: false
+  },
+  controls: true,
+  preload: "auto",
+  controlBar: {
+      playToggle: false,
+      pictureInPictureToggle: true,
+      remainingTimeDisplay: true,
+      qualitySelector: true,
+  },
+  plugins: {
+    airPlay: {
+        addButtonToControlBar: true, // defaults to `true`
+    }
+  },
+};
+
+const player = videojs('vid1', options);
+player.eme();
+player.airPlay(); // initializes the AirPlay plugin
+var nowPlaying;
+player.on("pause", (event) => {
+  if (!nowPlaying) { return; }
+  nowPlaying.find('i.fa').removeClass('fa-pause').addClass('fa-play');  // to play
+});
+player.on("play", (event) => {
+  if (!nowPlaying) { return; }
+  nowPlaying.find('i.fa').removeClass('fa-play').addClass('fa-pause');  // to pause
+});
+{% endif %}
+
+$(document).ready(function(){
+  load_channel_list();
+});
+
+function timeAgo(date) {
+    const seconds = Math.floor((new Date() - date) / 1000);
+
+    const interval = Math.floor(seconds / 31536000);
+
+    if (interval > 1) {
+        return interval + "년 전";
+    }
+    if (interval === 1) {
+        return interval + "년 전";
+    }
+
+    const months = Math.floor(seconds / 2628000);
+    if (months > 1) {
+        return months + "개월 전";
+    }
+    if (months === 1) {
+        return months + "개월 전";
+    }
+
+    const days = Math.floor(seconds / 86400);
+    if (days > 1) {
+        return days + "일 전";
+    }
+    if (days === 1) {
+        return days + "일 전";
+    }
+
+    const hours = Math.floor(seconds / 3600);
+    if (hours > 1) {
+        return hours + "시간 전";
+    }
+    if (hours === 1) {
+        return hours + "시간 전";
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes > 1) {
+        return minutes + "분 전";
+    }
+    if (minutes === 1) {
+        return minutes + "분 전";
+    }
+
+    return "방금 전";
+}
+
+function src2ico(source) {
+  if (source === "wavve") {    
+    return "https://www.wavve.com/favicon.ico";
+  }
+  if (source === "mbc") {
+    return "https://img.imbc.com/2010_main/images/favi2018.ico";
+  }
+  if (source === "tving") {
+    return "https://www.tving.com/favicon.ico";
+  }
+  if (source === "kbs") {
+    return "https://s2.googleusercontent.com/s2/favicons?domain=https://onair.kbs.co.kr";
+  }
+  if (source === "sbs") {
+    return "https://www.sbs.co.kr/favicon.ico";
+  }
+  if (source === "streamlink") {
+    return 'https://avatars.githubusercontent.com/u/22243823?s=48&v=4';
+  }
+  if (source === "skbtv") {
+    return "https://www.bworld.co.kr/favicon.ico";
+  }
+  return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="
+}
+
+function load_channel_list(reload=false) {
+  reset_channel_list('로딩중...');
+  $.ajax({
+    url: `/${PACKAGE_NAME}/ajax/channel_list`,
+    type: "POST",
+    cache: false,
+    data: {reload: reload},
+    dataType: "json",
+    success: function (data) {
+      var updated_at = new Date(data.updated_at);
+      $('#list_info').html(timeAgo(updated_at));
+      $('#list_info').title = data.updated_at;
+      make_channel_list(data.list);
+    }
+  });
+}
+
+
+$("body").on('click', '#list_channel_reload_btn', function(e) {
+  e.preventDefault();
+  load_channel_list(true);
+});
+
+function get_play_url(source, channel_id, web_play, callback) {
+  $.ajax({
+    url: `/${PACKAGE_NAME}/ajax/play_url`,
+    type: "POST",
+    cache: false,
+    data: {source: source, channel_id: channel_id, web_play: web_play},
+    dataType: "json",
+    success: function (ret) {
+      if (ret.data == null) {
+        notify('에러', 'danger');
+        return;
+      }
+      callback(ret.data);
+    }
+  });
+}
+
+$("body").on('click', '#play_btn', function(e){
+  e.preventDefault();
+  let wantPlay = $(this);
+  if (wantPlay.is(nowPlaying)) {
+    if (player.paused()) { player.play(); } else { player.pause(); }
+    return
+  }
+  let source_name = wantPlay.closest('tr').find('#channel-source').html();
+  let source = wantPlay.closest('tr').find('#channel-source').prop('title');
+  let channel_name = wantPlay.closest('tr').find('#channel-name').html();
+  let channel_id = wantPlay.closest('tr').find('#channel-name').prop('title');
+  let program_title = wantPlay.closest('tr').find('#channel-program').html();
+  get_play_url(source, channel_id, true, function(ret) {
+    if (nowPlaying) {
+      nowPlaying.find('i.fa').removeClass('fa-pause').addClass('fa-play');  // to play
+    }
+    wantPlay.find('i.fa').removeClass('fa-play').addClass('fa-pause');  // to pause
+    $('#play_src').prop('title', source_name);
+    $('#play_src').prop('src', src2ico(source))
+    $('#play_info').html(`${channel_name} - ${program_title}`);
+    nowPlaying = wantPlay;
+
+    if (ret.url.indexOf("url.mpd") != -1) {
+      player.ready(function(){
+        $.ajax({
+          url: ret.url,
+          type: "GET",
+          success: function(result) {
+            player.src(result);
+          },
+          error:function(error) {
+          }
+        });
+      });
+    } else {
+      player.src(ret.url);
+    }
+    player.play();
+  });
+});
+
+$("body").on('click', '#play2_btn', function(e){
+  e.preventDefault();
+  get_play_url($(this).data('source'), $(this).data('id'), true, function(ret){
+    if (ret == null) {
+      notify('에러', 'danger');
+      return;
+    }
+    var form = document.playform;
+    var popupWidth = 980;
+    var leftPos = screen.width - popupWidth;
+    window.open('', ret.url, "location=no, directories=no,resizable=no,status=no,toolbar=no,menubar=no,width=" + popupWidth + ", height=560, top=100, left=" + leftPos);
+    form.method = "post";
+    form.target = ret.url;
+    $('#play_title').val(ret.title);
+    $('#play_source_src').val(ret.url);
+    $('#play_source_type').val('application/x-mpegURL');
+    if (ret.url.indexOf("url.mpd") != -1) {
+      form.action = "/videojs_drm";
+    } else {
+      form.action = "/videojs";
+    }
+    form.submit();
+  });
+});
+
+$("body").on('click', '#play_url_btn', function(e){
+  e.preventDefault();
+  let wantPlay = $(this);
+  let source = wantPlay.closest('tr').find('#channel-source').prop('title');
+  let channel_id = wantPlay.closest('tr').find('#channel-name').prop('title');
+  get_play_url(source, channel_id, false, function(ret) {
+    str = ret.url + '<br><br>';
+    tmp = j_button('globalCliboardBtn', '클립보드 복사', {'text':ret.url}, 'success');
+    tmp += j_button('globalOpenBtn', '새창에서 열기', {'url':ret.url}, 'success');
+    str += j_button_group(tmp);
+    showModal(str, ret.title, false);
+  });
+});
+
+function make_channel_list(data) {
+  if (data == null) {
+    return;
+  }
+  reset_channel_list();
+
+  count = 0;
+  for (i in data) {
+    let channel_clone = channelTemplate.content.cloneNode(true);
+    channel_clone.querySelector('#channel-idx').innerHTML = parseInt(i)+1;
+    channel_clone.querySelector('#channel-source').innerHTML = data[i].source_name;
+    channel_clone.querySelector('#channel-source').title = data[i].source;
+    if (!data[i].is_tv) {
+      channel_clone.querySelector('#channel-name').innerHTML += '<span class="mr-1" title="라디오">📻</span>';
+    }
+    channel_clone.querySelector('#channel-name').innerHTML += data[i].name;
+    channel_clone.querySelector('#channel-name').title = data[i].channel_id;
+    if (!data[i].program.onair) {
+      channel_clone.querySelector('#channel-program').innerHTML += '<span class="mr-1" title="송출 불가 프로그램">🔒</span>';
+    }
+    if (data[i].program.targetage > 18) {
+      channel_clone.querySelector('#channel-program').innerHTML += '<span class="mr-1" title="19세">🔞</span>';
+    }
+    channel_clone.querySelector('#channel-program').innerHTML += data[i].program.title;
+    channel_clone.querySelector('#channel-program').title = data[i].program.program_id;
+
+    buttons = '';
+    {% if arg['web_player_target'] == 'self' %}
+    buttons += j_button('play_btn', '<i class="fa fa-play px-1" aria-hidden="true"></i>', {}, 'secondary', false, true);
+    {% elif arg['web_player_target'] == 'blank' %}
+    buttons += j_button('play2_btn', '<i class="fa fa-play px-1" aria-hidden="true"></i>', {'source':data[i].source, 'id':data[i].channel_id}, 'secondary', false, true);
+    {% endif %}
+    buttons += j_button('play_url_btn', '<i class="fa fa-external-link px-1" aria-hidden="true"></i>', {}, 'secondary', false, true);
+    buttons = j_button_group(buttons);
+    channel_clone.querySelector('#channel-action').innerHTML = buttons;
+
+    channelScroller.appendChild(channel_clone);
+    count++;
+  }
+  if (count == 0) reset_channel_list('데이터가 없습니다.');
+}
+
+function reset_channel_list(msg='') {
+  channelScroller.querySelectorAll('tr').forEach(e => e.remove());
+  if (msg != null && msg != '') {
+    channelScroller.insertAdjacentHTML('beforeend', `<tr><td colspan="6">${msg}</td></tr>`);
+  }
+}
+
+</script>
+{% endblock %}
